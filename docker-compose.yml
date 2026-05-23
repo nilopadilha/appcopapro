@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: db-postgres
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: rootpassword
+      POSTGRES_DB: appcopapro
+    ports:
+      - "5432:5432"
+    networks:
+      - copa-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis-cache
+    ports:
+      - "6379:6379"
+    networks:
+      - copa-network
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitmq-broker
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - copa-network
+
+  # Backend Java
+  backend:
+    build: ./backend
+    container_name: backend-java
+    depends_on:
+      - db
+      - redis
+      - rabbitmq
+    ports:
+      - "8080:8080"
+    networks:
+      - copa-network
+
+  # Trading Service Node
+  trading:
+    build: ./trading-service
+    container_name: trading-node
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - RABBITMQ_URL=amqp://guest:guest@rabbitmq:5672
+    depends_on:
+      - redis
+      - rabbitmq
+    ports:
+      - "3000:3000"
+    networks:
+      - copa-network
+
+  # Frontend Vue (Nginx/Dev server)
+  frontend:
+    build: ./frontend
+    container_name: frontend-vue
+    ports:
+      - "5173:5173"
+    networks:
+      - copa-network
+
+networks:
+  copa-network:
+    driver: bridge
